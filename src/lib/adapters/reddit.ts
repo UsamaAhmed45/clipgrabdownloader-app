@@ -46,6 +46,9 @@ export async function extractReddit(url: string): Promise<ExtractedMedia> {
     },
     signal: AbortSignal.timeout(8_000),
   });
+  // Live test (Dec 2026): Reddit returns 403 to every request from Vercel's
+  // datacenter IPs (www, old and api subdomains alike).
+  if (res.status === 403 || res.status === 429) throw new Error("REDDIT_BLOCKED");
   if (!res.ok) throw new Error("NOT_FOUND");
 
   const data = await res.json();

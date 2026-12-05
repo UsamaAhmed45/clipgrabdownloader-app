@@ -92,7 +92,10 @@ export function articleJsonLd(input: {
     headline: input.title,
     description: input.description,
     url: absoluteUrl(input.path),
-    author: { "@type": "Organization", name: input.author },
+    mainEntityOfPage: { "@type": "WebPage", "@id": absoluteUrl(input.path) },
+    image: [absoluteUrl(siteConfig.defaultOgImage)],
+    inLanguage: "en",
+    author: { "@type": "Organization", name: input.author, url: absoluteUrl("/about") },
     datePublished: input.publishedDate,
     dateModified: input.updatedDate ?? input.publishedDate,
     publisher: {

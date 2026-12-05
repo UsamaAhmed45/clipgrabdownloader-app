@@ -6,7 +6,7 @@ import { breadcrumbJsonLd } from "@/lib/jsonld";
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = buildMetadata({
-  title: "About",
+  title: "About ClipGrab – Free Online Video Downloader",
   description: `What ${siteConfig.name} is, who builds it, how the downloader actually works behind the scenes, and how to get in touch with questions or feedback.`,
   path: "/about",
 });

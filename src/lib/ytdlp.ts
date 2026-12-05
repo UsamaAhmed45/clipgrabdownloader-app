@@ -8,18 +8,20 @@ export interface YtDlpFormat {
   hasAudio: boolean;
   filesize?: number;
   url: string;
+  headers?: Record<string, string>;
 }
 
 export interface YtDlpResult {
   title: string;
   thumbnail?: string;
+  uploader?: string;
   formats: YtDlpFormat[];
 }
 
 // Override with the full path to the binary via YTDLP_PATH if it's not on
 // the server's PATH (see README "Free built-in extraction (yt-dlp)").
 const YTDLP_BIN = process.env.YTDLP_PATH || "yt-dlp";
-const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 15_000;
 
 interface RawFormat {
   format_id?: string;
@@ -45,7 +47,7 @@ interface RawFormat {
  */
 export function extractWithYtDlp(url: string): Promise<YtDlpResult> {
   return new Promise((resolve, reject) => {
-    const args = ["-j", "--no-warnings", "--no-playlist", "--no-check-certificates", url];
+    const args = ["-j", "--no-warnings", "--no-playlist", "-f", "best[acodec!=none][vcodec!=none]/best", url];
     const child = spawn(/* turbopackIgnore: true */ YTDLP_BIN, args, { timeout: TIMEOUT_MS });
 
     let stdout = "";
@@ -76,7 +78,8 @@ export function extractWithYtDlp(url: string): Promise<YtDlpResult> {
           // audio-only formats — anything video-only would need an ffmpeg
           // mux step this scaffold deliberately doesn't add (see README).
           .filter((f) => f.url && (f.vcodec !== "none" || f.acodec !== "none"))
-          .filter((f) => f.acodec && f.acodec !== "none")
+          .filter((f) => f.acodec && f.acodec !== "none" && f.vcodec && f.vcodec !== "none")
+          .filter((f) => !/\.m3u8(\?|$)/i.test(f.url ?? ""))
           .map((f) => ({
             formatId: f.format_id ?? "unknown",
             ext: f.ext ?? "mp4",
@@ -87,11 +90,12 @@ export function extractWithYtDlp(url: string): Promise<YtDlpResult> {
             url: f.url as string,
           }));
 
-        if (formats.length === 0 && typeof data.url === "string") {
-          formats.push({
+        // The format yt-dlp itself selected (-f above) goes first.
+        if (typeof data.url === "string" && !formats.some((f) => f.url === data.url)) {
+          formats.unshift({
             formatId: "default",
             ext: data.ext ?? "mp4",
-            quality: "default",
+            quality: data.height ? `${data.height}p` : "default",
             hasVideo: true,
             hasAudio: true,
             url: data.url,
@@ -125,10 +129,18 @@ export function extractWithYtDlp(url: string): Promise<YtDlpResult> {
  * validateLink.ts before ever reaching this point.
  */
 export async function extractWithYtDlpApi(url: string): Promise<YtDlpResult> {
-  const base = process.env.SITE_URL || "";
-  const endpoint = `${base}/api/ytdlp-extract.py?url=${encodeURIComponent(url)}`;
+  const base = (process.env.SITE_URL || "").replace(/\/+$/, "");
+  if (!base) throw new Error("SITE_URL not set");
+  // Vercel serves api/ytdlp-extract.py at /api/ytdlp-extract (no ".py").
+  const endpoint = `${base}/api/ytdlp-extract?url=${encodeURIComponent(url)}`;
 
-  const res = await fetch(endpoint, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  // Kept short so that if this fails, the adapter still has time left to
+  // fall back to btch-downloader inside the 25s extraction budget.
+  const res = await fetch(endpoint, { signal: AbortSignal.timeout(12_000) });
+  const contentType = res.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/json")) {
+    throw new Error(`yt-dlp API not available (HTTP ${res.status})`);
+  }
   const data = await res.json();
 
   if (!res.ok) {
@@ -138,7 +150,27 @@ export async function extractWithYtDlpApi(url: string): Promise<YtDlpResult> {
   return {
     title: typeof data.title === "string" ? data.title : "video",
     thumbnail: typeof data.thumbnail === "string" ? data.thumbnail : undefined,
+    uploader: typeof data.uploader === "string" ? data.uploader : undefined,
     formats: Array.isArray(data.formats) ? data.formats : [],
+  };
+}
+
+/** Converts a yt-dlp result into the shape every adapter returns. */
+export function ytDlpToMedia(r: YtDlpResult, fallbackTitle: string) {
+  const formats = r.formats
+    .filter((f) => f.hasVideo)
+    .slice(0, 3)
+    .map((f, i) => ({
+      label: `${f.quality && !["original", "default", "unknown"].includes(f.quality) ? f.quality : i === 0 ? "Best quality" : "Alternate"} · ${(f.ext || "mp4").toUpperCase()}`,
+      url: f.url,
+      ext: f.ext || "mp4",
+      headers: f.headers,
+    }));
+  return {
+    title: r.title && r.title !== "video" ? r.title : fallbackTitle,
+    thumbnail: r.thumbnail,
+    author: r.uploader,
+    formats,
   };
 }
 
@@ -155,7 +187,8 @@ export async function extractWithYtDlpApi(url: string): Promise<YtDlpResult> {
  * exact same underlying tool, not because one replaced the other.
  */
 export async function tryYtDlp(url: string): Promise<YtDlpResult | null> {
-  try {
+  // On Vercel there is no local yt-dlp binary — skip straight to the API.
+  if (!process.env.VERCEL) try {
     const result = await extractWithYtDlp(url);
     if (result.formats.length > 0) return result;
   } catch {

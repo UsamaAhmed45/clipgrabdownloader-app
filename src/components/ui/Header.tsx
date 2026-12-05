@@ -10,30 +10,25 @@ export function Header() {
   const platforms = getPublishedPlatforms();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-paper/85 backdrop-blur-md supports-[backdrop-filter]:bg-paper/70">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3.5">
-        <Link href="/" className="group flex items-center gap-2.5" aria-label={siteConfig.name}>
+    <header className="sticky top-0 z-30 bg-paper/90 backdrop-blur-md supports-[backdrop-filter]:bg-paper/75">
+      <div className="mx-auto flex max-w-[1040px] items-center justify-between gap-4 border-b border-line px-5 py-3">
+        <Link href="/" className="group flex items-center gap-2" aria-label={`${siteConfig.name} home`}>
           <Image
             src="/logo/logo-icon-gradient.svg"
             alt=""
-            width={40}
-            height={40}
-            className="h-10 w-10 shrink-0 drop-shadow-[0_2px_6px_rgba(30,99,238,0.25)] transition-transform duration-300 group-hover:scale-105 group-hover:rotate-3"
+            width={34}
+            height={34}
+            className="h-[34px] w-[34px] shrink-0 drop-shadow-[0_2px_6px_rgba(30,99,238,0.25)] transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6"
             priority
           />
-          <span className="flex flex-col leading-none">
-            <span className="brand-gradient-text text-2xl font-extrabold tracking-tight">
-              {siteConfig.shortName}
-            </span>
-            <span className="hidden text-[11px] font-semibold uppercase tracking-[0.16em] text-muted sm:block">
-              Video Downloader
-            </span>
+          <span className="text-[26px] font-semibold leading-none tracking-tight text-ink">
+            {siteConfig.shortName.toLowerCase()}
+            <span className="text-accent">.</span>
           </span>
         </Link>
 
-        <NavLinks platforms={platforms} />
-
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-5">
+          <NavLinks platforms={platforms} />
           <ThemeToggle />
           <MobileMenu platforms={platforms} />
         </div>

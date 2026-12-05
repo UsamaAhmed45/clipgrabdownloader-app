@@ -1,9 +1,18 @@
 import { fbdown } from "btch-downloader";
 import type { ExtractedFormat, ExtractedMedia } from "./types";
 import { checkUrlIsSafeToFetch } from "../ssrfGuard";
+import { tryYtDlp, ytDlpToMedia } from "../ytdlp";
 
 export async function extractFacebook(url: string): Promise<ExtractedMedia> {
   const resolvedUrl = await resolveFacebookShareLink(url);
+
+  // Live test: yt-dlp ~1s with a direct fbcdn file; btch-downloader ~26s.
+  const yt = await tryYtDlp(resolvedUrl);
+  if (yt) {
+    const media = ytDlpToMedia(yt, "Facebook video");
+    if (media.formats.length > 0) return media;
+  }
+
   const res = await fbdown(resolvedUrl);
   const formats: ExtractedFormat[] = [];
 

@@ -6,7 +6,7 @@ import { breadcrumbJsonLd } from "@/lib/jsonld";
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = buildMetadata({
-  title: "Help Centre",
+  title: "Help Centre & Contact – ClipGrab Support",
   description: `Get support, report a bug, request a new platform, or send a suggestion to the ${siteConfig.name} team — most questions get answered within a day.`,
   path: "/contact",
 });

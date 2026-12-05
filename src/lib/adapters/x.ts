@@ -1,26 +1,44 @@
 import { twitter } from "btch-downloader";
-import type { ExtractedMedia } from "./types";
-import { tryYtDlp } from "../ytdlp";
+import type { ExtractedFormat, ExtractedMedia } from "./types";
+import { tryYtDlp, ytDlpToMedia } from "../ytdlp";
 
+/**
+ * Live test from Vercel's network: btch-downloader returned the 1080p and
+ * 720p MP4s from video.twimg.com in under a second, so it goes first;
+ * yt-dlp (also working) is the fallback.
+ */
 export async function extractX(url: string): Promise<ExtractedMedia> {
-  // X overhauled its anti-scraping measures in 2025 (request signing,
-  // datacenter-IP blocking) — actively-maintained yt-dlp keeps up with
-  // that within days of a change, while the simpler scraping approach
-  // below does not, which is why X specifically has been the least
-  // reliable platform here. tryYtDlp() attempts every available yt-dlp
-  // path (local binary, then the Vercel Python function) before this
-  // falls back to the original method — see ytdlp.ts.
-  const ytDlpResult = await tryYtDlp(url);
-  if (ytDlpResult) {
-    const best = ytDlpResult.formats.find((f) => f.hasVideo) ?? ytDlpResult.formats[0];
-    return {
-      title: ytDlpResult.title,
-      thumbnail: ytDlpResult.thumbnail,
-      formats: [{ label: `Video · ${best.ext.toUpperCase()}`, url: best.url, ext: best.ext }],
-    };
+  try {
+    const res = await twitter(url);
+    const raw = res as unknown as { title?: string; url?: unknown };
+    const urls: string[] = [];
+    if (typeof raw.url === "string") urls.push(raw.url);
+    else if (Array.isArray(raw.url)) {
+      for (const item of raw.url) {
+        if (typeof item === "string") urls.push(item);
+        else if (item && typeof item === "object") {
+          const o = item as { hd?: string; sd?: string; url?: string };
+          [o.hd, o.sd, o.url].forEach((u) => u && urls.push(u));
+        }
+      }
+    }
+    const formats: ExtractedFormat[] = [...new Set(urls)]
+      .filter((u) => !/\.m3u8(\?|$)/i.test(u))
+      .slice(0, 3)
+      .map((u) => {
+        const res = u.match(/\/(\d{3,4})x(\d{3,4})\//);
+        const height = res ? Math.min(Number(res[1]), Number(res[2])) : null;
+        return { label: height ? `${height}p · MP4` : "Video · MP4", url: u, ext: "mp4" };
+      });
+    if (formats.length > 0) return { title: raw.title || "X video", formats };
+  } catch {
+    // fall through
   }
 
-  const res = await twitter(url);
-  if (!res.url) throw new Error("NOT_FOUND");
-  return { title: res.title ?? "X video", formats: [{ label: "Video · MP4", url: res.url, ext: "mp4" }] };
+  const yt = await tryYtDlp(url);
+  if (yt) {
+    const media = ytDlpToMedia(yt, "X video");
+    if (media.formats.length > 0) return media;
+  }
+  throw new Error("NOT_FOUND");
 }

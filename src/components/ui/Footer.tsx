@@ -3,11 +3,11 @@ import { siteConfig } from "@/config/site";
 
 export function Footer() {
   return (
-    <footer className="mt-24 border-t border-line">
-      <div className="mx-auto max-w-5xl px-5 py-10 text-base text-muted">
+    <footer className="mt-16 border-t border-line">
+      <div className="mx-auto max-w-[1040px] px-5 py-10 text-[15px] text-muted">
         <p className="max-w-2xl">
           {siteConfig.name} is an independent tool and is not affiliated with, endorsed by, or
-          sponsored by Instagram, Facebook, TikTok, YouTube, X, or Pinterest. Platform names are
+          sponsored by Instagram, Facebook, TikTok, YouTube, X, Pinterest, Threads, or Reddit. Platform names are
           used only to describe compatibility. Use this tool to save content you have the right
           to download — your own uploads, or public content you have permission to keep.
         </p>
@@ -58,7 +58,12 @@ export function Footer() {
           </a>
         </div>
 
-        <p className="mt-4 text-sm text-muted">Built by Usama Ahmed</p>
+        <p className="mt-4 text-sm text-muted">
+          Designed &amp; built by{" "}
+          <a href={siteConfig.poweredBy.url} target="_blank" rel="noopener" className="font-medium hover:text-accent">
+            Usama Ahmed · UsamaBuilds
+          </a>
+        </p>
       </div>
     </footer>
   );

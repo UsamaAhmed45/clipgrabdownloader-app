@@ -49,7 +49,9 @@ export const PLATFORM_SUPPORT: Record<string, PlatformSupportLevel> = Object.fro
 // just slow from that connection) showed 9s was too tight for a
 // perfectly healthy request over a slower or higher-latency network path
 // to this project's third-party extraction backend.
-const EXTRACTION_TIMEOUT_MS = 25_000;
+const EXTRACTION_TIMEOUT_MS = 50_000;
+// Stays under the resolve route's 60s maxDuration.
+// (3 attempts could run ~80s and get killed by Vercel before replying.)
 
 // Retried up to this many extra times (so 3 attempts total) with
 // increasing pauses in between — including retrying an outright timeout
@@ -59,8 +61,10 @@ const EXTRACTION_TIMEOUT_MS = 25_000;
 // but meaningfully raises the odds a real, working link actually
 // succeeds instead of failing on what was just one bad moment for a
 // shared third-party service.
-const MAX_EXTRACTION_ATTEMPTS = 3;
-const RETRY_BACKOFF_MS = [1000, 2500];
+// Each adapter now tries 2-3 independent sources itself, so one outer
+// attempt (up to 50s) fits the 60s function limit.
+const MAX_EXTRACTION_ATTEMPTS = 1;
+const RETRY_BACKOFF_MS = [1500];
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -102,6 +106,8 @@ export async function extractMedia(platformSlug: string, url: string): Promise<E
       return await withTimeout(adapter(url), EXTRACTION_TIMEOUT_MS);
     } catch (err) {
       lastError = err;
+      // Known platform-wide blocks won't fix themselves on retry.
+      if (err instanceof Error && (err.message === "YOUTUBE_BLOCKED" || err.message === "REDDIT_BLOCKED")) break;
       const isLastAttempt = attempt === MAX_EXTRACTION_ATTEMPTS - 1;
       if (isLastAttempt) break;
       await delay(RETRY_BACKOFF_MS[attempt] ?? 2500);

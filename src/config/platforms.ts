@@ -40,7 +40,7 @@ export const platforms: Platform[] = [
     slug: "instagram-video-downloader",
     name: "Instagram",
     brand: "Instagram",
-    title: "Instagram Video Downloader – Download Public Videos & Reels",
+    title: "Instagram Video Downloader – Download Reels & Videos in HD",
     metaDescription:
       "Paste a public Instagram video, Reel, or IGTV link to download it in the original quality. No login, no app install, works on phone and desktop.",
     h1: "Instagram Video Downloader",
@@ -87,7 +87,7 @@ export const platforms: Platform[] = [
     slug: "facebook-video-downloader",
     name: "Facebook",
     brand: "Facebook",
-    title: "Facebook Video Downloader – Download Public Videos & Reels",
+    title: "Facebook Video Downloader – Download FB Videos & Reels in HD",
     metaDescription:
       "Download public Facebook videos, Reels, and Watch clips by pasting the link. Choose SD or HD where available, no account needed.",
     h1: "Facebook Video Downloader",
@@ -133,7 +133,7 @@ export const platforms: Platform[] = [
     slug: "tiktok-video-downloader",
     name: "TikTok",
     brand: "TikTok",
-    title: "TikTok Video Downloader – Save TikToks Without a Watermark",
+    title: "TikTok Downloader – Download TikTok Videos Without Watermark",
     metaDescription:
       "Download public TikTok videos with or without the watermark. Paste a TikTok link to get MP4 video or extract just the audio.",
     h1: "TikTok Video Downloader",
@@ -178,7 +178,7 @@ export const platforms: Platform[] = [
     slug: "youtube-video-downloader",
     name: "YouTube",
     brand: "YouTube",
-    title: "YouTube Video Downloader – Download Public Videos & Shorts",
+    title: "YouTube Video Downloader – Download Shorts & Videos as MP4",
     metaDescription:
       "Download public YouTube videos and Shorts by pasting the link. Choose from available resolutions or extract audio only — no account or software required.",
     h1: "YouTube Video Downloader",
@@ -223,7 +223,7 @@ export const platforms: Platform[] = [
     slug: "x-video-downloader",
     name: "X",
     brand: "X (formerly Twitter)",
-    title: "X Video Downloader – Download Public Videos & GIFs",
+    title: "Twitter (X) Video Downloader – Download X Videos & GIFs in HD",
     metaDescription:
       "Download public videos and GIFs from X (formerly Twitter) by pasting a post link. Works with replies and quote posts too.",
     h1: "X Video Downloader",
@@ -267,7 +267,7 @@ export const platforms: Platform[] = [
     slug: "pinterest-video-downloader",
     name: "Pinterest",
     brand: "Pinterest",
-    title: "Pinterest Video Downloader – Download Public Pins",
+    title: "Pinterest Video Downloader – Download Pinterest Videos as MP4",
     metaDescription:
       "Download video Pins from Pinterest by pasting the Pin link. Works with Idea Pins and standard video Pins, no account or browser extension needed.",
     h1: "Pinterest Video Downloader",
@@ -406,7 +406,7 @@ export const platforms: Platform[] = [
     slug: "threads-video-downloader",
     name: "Threads",
     brand: "Threads",
-    title: "Threads Video Downloader – Download Public Threads Posts",
+    title: "Threads Video Downloader – Save Threads Videos & Photos Free",
     metaDescription:
       "Paste a public Threads post link to download its video or image. No login, no app install, works on phone and desktop.",
     h1: "Threads Video Downloader",
@@ -444,7 +444,7 @@ export const platforms: Platform[] = [
     slug: "reddit-video-downloader",
     name: "Reddit",
     brand: "Reddit",
-    title: "Reddit Video Downloader – Download Public Reddit Videos",
+    title: "Reddit Video Downloader – Download Reddit Videos as MP4 Free",
     metaDescription:
       "Paste a public Reddit post link to download its video or image. No login, no app install, works on phone and desktop.",
     h1: "Reddit Video Downloader",

@@ -149,6 +149,32 @@ pure, unit-tested logic):
    Turbopack (Next.js 16's default bundler) bug, not a code issue.
    `npm run dev` now uses `--webpack` by default as a workaround.
 
+8. **Downloads failing on Vercel with "This download link expired"** —
+   download tokens lived in an in-memory Map, but `/api/download` and
+   `/api/download/file` run on separate serverless instances, so the file
+   route usually couldn't find the token. Tokens are now stateless and
+   AES-256-GCM encrypted (`src/lib/downloadTokens.ts`). Set
+   `DOWNLOAD_TOKEN_SECRET` on Vercel.
+9. **Longer videos arriving broken** — the file route's
+   `AbortSignal.timeout(20_000)` covered the whole body stream, cutting
+   transfers at 20s. Now only the connection is time-limited; route has
+   `maxDuration = 300`.
+10. **Resolve requests killed mid-way** — 3 attempts x 25s could exceed the
+   function limit; now 2 attempts, `maxDuration = 60`.
+11. yt-dlp Python function was called at `/api/ytdlp-extract.py`; Vercel
+   serves it at `/api/ytdlp-extract`.
+
+12. **Live platform test from Vercel's network (Dec 5 2026)** and fixes:
+   - TikTok: btch returned nothing → now tikwm.com API first (HD no-watermark + MP3), verified.
+   - Pinterest: backend wraps data one level deeper (`result.result`) → every pin failed; unwrapped, verified.
+   - Instagram / Facebook: yt-dlp (Python function) first (~1-2s), btch fallback (17-30s).
+   - X: btch handles array-shaped `url` (was producing invalid URLs), verified 1080p/720p.
+   - Threads: btch backend errors → public-page fallback, verified.
+   - Link input: accepts no-https links, TikTok share text, regional Pinterest hosts, web.facebook.com.
+   - Rejects malformed upstream hosts (live log: `snapsave.app&dl=1`).
+   - **YouTube and Reddit block Vercel IPs** ("Sign in to confirm you're not a bot" / HTTP 403).
+     Clear messages shown. Fixing needs a residential proxy or a paid extraction API.
+
 ## What's honestly still open
 
 - **Duration and file size** are not shown anywhere — no adapter's

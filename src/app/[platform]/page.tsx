@@ -10,6 +10,7 @@ import { PlatformIconBadge } from "@/components/ui/PlatformIcon";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbJsonLd, faqJsonLd, howToJsonLd, webApplicationJsonLd } from "@/lib/jsonld";
 import { siteConfig } from "@/config/site";
+import { getPublishedPosts } from "@/config/blog";
 
 interface Props {
   params: Promise<{ platform: string }>;
@@ -179,6 +180,26 @@ export default async function PlatformPage({ params }: Props) {
             ))}
           </dl>
         </section>
+
+        {(() => {
+          const guides = getPublishedPosts().filter((p) => p.relatedPlatformSlugs.includes(platform.slug)).slice(0, 4);
+          if (guides.length === 0) return null;
+          return (
+            <section className="mt-12">
+              <h2 className="font-display text-2xl">{platform.name} download guides</h2>
+              <ul className="mt-4 space-y-3">
+                {guides.map((g) => (
+                  <li key={g.slug}>
+                    <Link href={`/blog/${g.slug}`} className="text-[17px] font-medium text-accent hover:underline">
+                      {g.title}
+                    </Link>
+                    <p className="text-[15px] text-muted">{g.excerpt}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })()}
 
         {platform.relatedSlugs.length > 0 && (
           <section className="mt-12">

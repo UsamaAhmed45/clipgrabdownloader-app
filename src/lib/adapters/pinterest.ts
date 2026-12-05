@@ -3,7 +3,13 @@ import type { ExtractedMedia } from "./types";
 
 export async function extractPinterest(url: string): Promise<ExtractedMedia> {
   const res = await pinterest(url);
-  const pin = res.result;
+  // Live test (Dec 2026): the backend now wraps the pin one level deeper —
+  // { result: { success, developer, result: { id, title, video_url, … } } }.
+  // Reading only res.result found no video_url/image, so EVERY Pinterest
+  // link failed with "not found". Unwrap both shapes.
+  type Pin = NonNullable<typeof res.result>;
+  const outer = res.result as (Pin & { result?: Pin }) | undefined;
+  const pin: Pin | undefined = outer?.result && typeof outer.result === "object" ? outer.result : outer;
   if (!pin) throw new Error("NOT_FOUND");
 
   const formats: ExtractedMedia["formats"] = [];

@@ -4,6 +4,9 @@ import { isRateLimited } from "@/lib/rateLimit";
 import { checkUrlIsSafeToFetch } from "@/lib/ssrfGuard";
 
 export const dynamic = "force-dynamic";
+// Streaming a big video through the function takes a while — the
+// default limit would cut long downloads off part-way.
+export const maxDuration = 300;
 
 /**
  * Streams the actual file to the browser. Deliberately takes an opaque
@@ -167,22 +170,33 @@ async function handleFileDownload(request: NextRequest): Promise<Response> {
     return errorResponse(request, "This download source couldn't be verified as safe. Please try again.", 502);
   }
 
+  // Only the CONNECTION gets a timeout. The old code used
+  // AbortSignal.timeout(20_000) on the fetch itself, which also aborted
+  // the body stream 20s in — so any video that took longer than 20s to
+  // transfer was silently cut off and arrived broken.
+  const connectController = new AbortController();
+  const connectTimer = setTimeout(() => connectController.abort(), 20_000);
+  request.signal.addEventListener("abort", () => connectController.abort());
+
   let upstream: Response;
   try {
     upstream = await fetch(entry.url, {
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+        Accept: "*/*",
         ...(entry.referer ? { Referer: entry.referer } : {}),
+        // Headers the extractor says this CDN needs (e.g. TikTok cookies).
+        ...(entry.headers ?? {}),
       },
-      // Connecting to the upstream CDN shouldn't hang indefinitely — fail
-      // within 20s so the browser gets a clear error instead of spinning.
-      signal: AbortSignal.timeout(20_000),
+      signal: connectController.signal,
     });
   } catch (err) {
+    clearTimeout(connectTimer);
     console.error(`[download/file] Upstream fetch threw for host ${safeHostname(entry.url)}:`, err instanceof Error ? err.message : err);
     return errorResponse(request, "Couldn't reach the source server. It may be slow or down — try again.", 502);
   }
+  clearTimeout(connectTimer);
 
   if (!upstream.ok || !upstream.body) {
     console.error(`[download/file] Upstream returned non-ok for host ${safeHostname(entry.url)}: status ${upstream.status} ${upstream.statusText}`);
@@ -191,7 +205,11 @@ async function handleFileDownload(request: NextRequest): Promise<Response> {
 
   const headers = new Headers();
   headers.set("Content-Type", mimeForFilename(entry.filename));
-  headers.set("Content-Disposition", `attachment; filename="${entry.filename}"`);
+  headers.set(
+    "Content-Disposition",
+    `attachment; filename="${entry.filename.replace(/[^\x20-\x7E]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(entry.filename)}`
+  );
+  headers.set("Cache-Control", "no-store");
   const contentLength = upstream.headers.get("content-length");
   if (contentLength) headers.set("Content-Length", contentLength);
 

@@ -1,5 +1,6 @@
 import { getPublishedPlatforms } from "@/config/platforms";
 import { normalizeSubmittedUrl } from "./urlNormalize";
+import { extractLinkFromText } from "./detectLink";
 
 // Domains this tool claims to support, derived from the published platform
 // list rather than duplicated by hand.
@@ -32,11 +33,33 @@ const ALLOWED_HOSTS: Record<string, string> = {
   "www.threads.net": "threads-video-downloader",
   "threads.com": "threads-video-downloader",
   "www.threads.com": "threads-video-downloader",
+  "web.facebook.com": "facebook-video-downloader",
+  "mbasic.facebook.com": "facebook-video-downloader",
+  "instagr.am": "instagram-video-downloader",
+  "music.youtube.com": "youtube-video-downloader",
+  "mobile.x.com": "x-video-downloader",
   "reddit.com": "reddit-video-downloader",
   "www.reddit.com": "reddit-video-downloader",
   "old.reddit.com": "reddit-video-downloader",
   "redd.it": "reddit-video-downloader",
+  "v.redd.it": "reddit-video-downloader",
+  "new.reddit.com": "reddit-video-downloader",
 };
+
+/**
+ * Pinterest serves the same pins on many regional hosts (in.pinterest.com,
+ * uk.pinterest.com, pinterest.co.uk, pinterest.de …). Share links copied
+ * from those regions were being rejected as "unsupported platform".
+ */
+function platformForHost(host: string): string | undefined {
+  if (ALLOWED_HOSTS[host]) return ALLOWED_HOSTS[host];
+  if (/^([a-z]{2,3}\.)?pinterest\.(com|ca|co\.uk|de|fr|es|it|com\.au|com\.mx|jp|ch|at|pt|nz|ie|se|dk|nl|cl|ph|co\.kr|ru)$/.test(host)) {
+    return "pinterest-video-downloader";
+  }
+  return undefined;
+}
+
+export { extractLinkFromText };
 
 export interface ValidatedLink {
   ok: true;
@@ -59,7 +82,7 @@ export interface RejectedLink {
 export function validateSubmittedLink(raw: string): ValidatedLink | RejectedLink {
   let url: URL;
   try {
-    url = new URL(normalizeSubmittedUrl(raw));
+    url = new URL(normalizeSubmittedUrl(extractLinkFromText(raw)));
   } catch {
     return { ok: false, reason: "That doesn't look like a valid link." };
   }
@@ -69,7 +92,7 @@ export function validateSubmittedLink(raw: string): ValidatedLink | RejectedLink
   }
 
   const host = url.hostname.toLowerCase();
-  const platformSlug = ALLOWED_HOSTS[host];
+  const platformSlug = platformForHost(host);
   if (!platformSlug) {
     return {
       ok: false,

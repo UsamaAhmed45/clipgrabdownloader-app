@@ -25,7 +25,7 @@ export const siteConfig = {
   shortName: required("SITE_SHORT_NAME", "ClipGrab"),
   description: required(
     "SITE_DESCRIPTION",
-    "Download public videos and Reels from Instagram, TikTok, YouTube, Facebook, X, and Pinterest — just paste a link. Fast, free, and mobile-friendly."
+    "Free online video downloader for Instagram Reels, TikTok (no watermark), YouTube Shorts, Facebook, X, Pinterest, Threads and Reddit. Paste a link and save the MP4 in HD — no app, no login."
   ),
   defaultOgImage: required("DEFAULT_OG_IMAGE", "/images/og/default.png"),
   twitterHandle: required("TWITTER_HANDLE", "@clipgrabapp"),
@@ -34,8 +34,8 @@ export const siteConfig = {
   locale: "en_US",
   alternateName: "GrabClip",
   poweredBy: {
-    name: "Aurevia Solution",
-    url: "https://www.aureviasolution.art/",
+    name: "UsamaBuilds",
+    url: "https://www.usamabuilds.com/",
   },
   // Optional — empty until you actually have somewhere for it to point
   // (an APK on this site, or a Play Store listing). The "Download our

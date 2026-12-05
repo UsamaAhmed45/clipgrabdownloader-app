@@ -6,6 +6,9 @@ import { isRateLimited } from "@/lib/rateLimit";
 import { buildSafeFilename } from "@/lib/filename";
 
 export const dynamic = "force-dynamic";
+// Extraction can take 20-40s on a slow upstream; give the function room
+// so Vercel doesn't kill it mid-request (which surfaced as a vague error).
+export const maxDuration = 60;
 
 /**
  * This endpoint is intentionally NOT crawlable — see robots.ts, which
@@ -50,6 +53,10 @@ function clientKey(request: NextRequest): string {
 function isAbsoluteHttpUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
+    // A real hostname only — the live logs showed the extractor returning
+    // things like "https://snapsave.app&dl=1", which parse as a URL but
+    // can never be fetched ("fetch failed" for the person downloading).
+    if (!/^[a-z0-9.-]+$/i.test(parsed.hostname) || !parsed.hostname.includes(".")) return false;
     return parsed.protocol === "http:" || parsed.protocol === "https:";
   } catch {
     return false;
@@ -74,7 +81,7 @@ async function resolveWithProvider(url: URL, platformSlug: string) {
       .slice(0, 6)
       .map((f) => ({
         label: f.label,
-        token: createDownloadToken(f.url, buildSafeFilename(result.title, f.ext), referer),
+        token: createDownloadToken(f.url, buildSafeFilename(result.title, f.ext), referer, f.headers),
       }));
 
     if (formats.length === 0) {
@@ -99,6 +106,20 @@ async function resolveWithProvider(url: URL, platformSlug: string) {
         status: "provider_not_configured" as const,
         platformSlug,
         message: "This platform isn't wired up to an extractor yet.",
+      };
+    }
+    if (err instanceof Error && err.message === "YOUTUBE_BLOCKED") {
+      return {
+        status: "extraction_failed" as const,
+        platformSlug,
+        message: "YouTube is temporarily blocking our download servers. Please try again later — Instagram, TikTok, Facebook and X links work normally.",
+      };
+    }
+    if (err instanceof Error && err.message === "REDDIT_BLOCKED") {
+      return {
+        status: "extraction_failed" as const,
+        platformSlug,
+        message: "Reddit is temporarily blocking our download servers. Please try again later.",
       };
     }
     if (err instanceof Error && err.message === "EXTRACTION_TIMEOUT") {

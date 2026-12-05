@@ -7,7 +7,7 @@ import type { FaqItem } from "@/config/platforms";
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = buildMetadata({
-  title: "Frequently Asked Questions",
+  title: "Video Downloader FAQ – Quality, Formats, Privacy & More",
   description: "Answers to common questions about downloading public videos, supported platforms, video quality and formats, privacy, and account requirements.",
   path: "/faq",
 });

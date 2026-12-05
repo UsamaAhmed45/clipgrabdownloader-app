@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { isInsideAndroidApp } from "@/lib/androidBridge";
 import { normalizeSubmittedUrl } from "@/lib/urlNormalize";
+import { detectSupportedLink } from "@/lib/detectLink";
 import {
   MAX_CONCURRENT_DOWNLOADS,
   MAX_HISTORY_ENTRIES,
@@ -41,14 +42,45 @@ function loadHistory(): HistoryEntry[] {
   }
 }
 
+// History lives in localStorage and is read through useSyncExternalStore,
+// so the server render (empty) and the client agree without a
+// setState-in-effect re-render.
+const EMPTY_HISTORY: HistoryEntry[] = [];
+let historyCache: HistoryEntry[] | null = null;
+const historyListeners = new Set<() => void>();
+
+function getHistorySnapshot(): HistoryEntry[] {
+  if (historyCache === null) historyCache = loadHistory();
+  return historyCache;
+}
+
+function subscribeHistory(listener: () => void) {
+  historyListeners.add(listener);
+  return () => historyListeners.delete(listener);
+}
+
 function saveHistory(entries: HistoryEntry[]) {
+  historyCache = entries.slice(0, MAX_HISTORY_ENTRIES);
   try {
-    window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(entries.slice(0, MAX_HISTORY_ENTRIES)));
+    window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyCache));
   } catch {
     // Storage full or unavailable (private browsing, etc.) — history is a
     // nice-to-have, not worth surfacing an error for.
   }
+  historyListeners.forEach((l) => l());
 }
+
+function detectCanShareFiles(): boolean {
+  try {
+    return (
+      "canShare" in navigator &&
+      navigator.canShare({ files: [new File([""], "test.mp4", { type: "video/mp4" })] })
+    );
+  } catch {
+    return false;
+  }
+}
+const noopSubscribe = () => () => {};
 
 // Display-only, derived purely from the URL the person actually typed —
 // not fetched, not fabricated, just the hostname reformatted for
@@ -67,41 +99,37 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function DownloadForm({ placeholder = "Paste a video link" }: DownloadFormProps) {
+export function DownloadForm({ placeholder = "Paste your video link here" }: DownloadFormProps) {
   const [value, setValue] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [duplicateNotice, setDuplicateNotice] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
-  const [canShareFiles, setCanShareFiles] = useState(false);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [now, setNow] = useState(0);
+  // A supported link found on the clipboard, offered as a one-tap download.
+  const [clipboardSuggestion, setClipboardSuggestion] = useState<{ url: string; platform: string } | null>(null);
+  const [pasteHint, setPasteHint] = useState<string | null>(null);
+  const handledClipboardRef = useRef<Set<string>>(new Set());
+  const canShareFiles = useSyncExternalStore(noopSubscribe, detectCanShareFiles, () => false);
+  const history = useSyncExternalStore(subscribeHistory, getHistorySnapshot, () => EMPTY_HISTORY);
   const lastBlobRef = useRef<{ blob: Blob; filename: string } | null>(null);
   const analyzeControllersRef = useRef<Map<string, AbortController>>(new Map());
   const downloadControllersRef = useRef<Map<string, AbortController>>(new Map());
   const jobsRef = useRef<Job[]>([]);
   jobsRef.current = jobs;
 
-  useEffect(() => {
-    setCanShareFiles(
-      typeof navigator !== "undefined" &&
-        "canShare" in navigator &&
-        navigator.canShare({ files: [new File([""], "test.mp4", { type: "video/mp4" })] })
-    );
-    setHistory(loadHistory());
-  }, []);
-
+  // Loading copy advances with how long each job has been analyzing.
   const anyAnalyzing = jobs.some((j) => j.status === "analyzing");
   useEffect(() => {
-    if (!anyAnalyzing) {
-      setLoadingMessageIndex(0);
-      return;
-    }
-    const interval = setInterval(() => {
-      setLoadingMessageIndex((i) => Math.min(i + 1, LOADING_MESSAGES.length - 1));
-    }, 2200);
+    if (!anyAnalyzing) return;
+    const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
   }, [anyAnalyzing]);
+
+  function loadingMessageFor(job: Job): string {
+    const elapsed = now ? Math.max(0, now - job.createdAt) : 0;
+    return LOADING_MESSAGES[Math.min(Math.floor(elapsed / 2200), LOADING_MESSAGES.length - 1)];
+  }
 
   function updateJob(id: string, patch: Partial<Job>) {
     setJobs((prev) => prev.map((j) => (j.id === id ? { ...j, ...patch } : j)));
@@ -112,13 +140,86 @@ export function DownloadForm({ placeholder = "Paste a video link" }: DownloadFor
     setJobs((prev) => prev.filter((j) => j.id !== id));
   }
 
+  /**
+   * One tap: read the clipboard and, if it holds a supported video link,
+   * start the download immediately. Anything else just fills the box.
+   */
   async function handlePaste() {
+    setPasteHint(null);
     try {
       const text = await navigator.clipboard.readText();
-      if (text) setValue(text.trim());
+      const found = detectSupportedLink(text);
+      if (found) {
+        handledClipboardRef.current.add(found.url);
+        setClipboardSuggestion(null);
+        submitUrl(found.url);
+        return;
+      }
+      if (text) {
+        setValue(text.trim());
+        setPasteHint("That doesn't look like a video link from a supported site.");
+      } else {
+        setPasteHint("Your clipboard is empty — copy a video link first.");
+      }
     } catch {
-      // Clipboard permission denied or unavailable — input stays manual, no error shown.
+      // Permission denied or unsupported (e.g. some in-app browsers).
+      setPasteHint("Tap and hold the box, then choose Paste.");
+      document.getElementById("video-link")?.focus();
     }
+  }
+
+  /** Paste from the keyboard / long-press menu: a valid link starts right away. */
+  function handleInputPaste(event: React.ClipboardEvent<HTMLInputElement>) {
+    const text = event.clipboardData.getData("text");
+    const found = detectSupportedLink(text);
+    if (!found) return; // let the normal paste happen
+    event.preventDefault();
+    handledClipboardRef.current.add(found.url);
+    setClipboardSuggestion(null);
+    submitUrl(found.url);
+  }
+
+  // Auto-detect: when the person returns to the page (or opens it) and the
+  // browser has ALREADY granted clipboard access, peek at the clipboard and
+  // offer any copied video link as a one-tap download. Browsers don't allow
+  // reading the clipboard silently without that permission, so nothing
+  // happens (no prompt, no error) until it's been granted once.
+  useEffect(() => {
+    let cancelled = false;
+    async function check() {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const perm = await navigator.permissions?.query({ name: "clipboard-read" as PermissionName });
+        if (!perm || perm.state !== "granted") return;
+        const text = await navigator.clipboard.readText();
+        const found = detectSupportedLink(text);
+        if (cancelled || !found || handledClipboardRef.current.has(found.url)) return;
+        if (jobsRef.current.some((j) => j.originalUrl === found.url)) return;
+        setClipboardSuggestion(found);
+      } catch {
+        // Not supported (Firefox/Safari) or denied — the Paste button still works.
+      }
+    }
+    void check();
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+
+  function acceptSuggestion() {
+    if (!clipboardSuggestion) return;
+    handledClipboardRef.current.add(clipboardSuggestion.url);
+    submitUrl(clipboardSuggestion.url);
+    setClipboardSuggestion(null);
+  }
+
+  function dismissSuggestion() {
+    if (clipboardSuggestion) handledClipboardRef.current.add(clipboardSuggestion.url);
+    setClipboardSuggestion(null);
   }
 
   function handleClear() {
@@ -226,11 +327,6 @@ export function DownloadForm({ placeholder = "Paste a video link" }: DownloadFor
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedUrlParam]);
 
-  function selectFormat(jobId: string, token: string) {
-    updateJob(jobId, { selectedFormatToken: token });
-    maybeStartNext();
-  }
-
   function maybeStartNext() {
     setJobs((prev) => {
       if (!canStartDownload(prev, MAX_CONCURRENT_DOWNLOADS)) return prev;
@@ -245,7 +341,8 @@ export function DownloadForm({ placeholder = "Paste a video link" }: DownloadFor
     if (job.status === "downloading") return;
 
     if (isInsideAndroidApp()) {
-      window.location.href = `/api/download/file?token=${format.token}`;
+      // Plain navigation (not router.push) so Android DownloadManager catches it.
+      window.location.assign(new URL(`/api/download/file?token=${encodeURIComponent(format.token)}`, window.location.origin).href);
       updateJob(job.id, { status: "completed", completedAt: Date.now(), selectedFormatToken: format.token });
       return;
     }
@@ -279,7 +376,7 @@ export function DownloadForm({ placeholder = "Paste a video link" }: DownloadFor
     downloadControllersRef.current.set(jobId, controller);
 
     try {
-      const res = await fetch(`/api/download/file?token=${token}`, { signal: controller.signal });
+      const res = await fetch(`/api/download/file?token=${encodeURIComponent(token)}`, { signal: controller.signal });
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);
@@ -360,16 +457,12 @@ export function DownloadForm({ placeholder = "Paste a video link" }: DownloadFor
       timestamp: Date.now(),
       status,
     };
-    setHistory((prev) => {
-      const next = [entry, ...prev].slice(0, MAX_HISTORY_ENTRIES);
-      saveHistory(next);
-      return next;
-    });
+    saveHistory([entry, ...getHistorySnapshot()]);
   }
 
   function retryJob(job: Job) {
     if (job.formats.length === 0) {
-      updateJob(job.id, { status: "analyzing", error: null });
+      updateJob(job.id, { status: "analyzing", error: null, createdAt: Date.now() });
       void runAnalysis(job.id, job.originalUrl);
       return;
     }
@@ -399,7 +492,6 @@ export function DownloadForm({ placeholder = "Paste a video link" }: DownloadFor
   }
 
   function clearHistory() {
-    setHistory([]);
     saveHistory([]);
   }
 
@@ -416,64 +508,104 @@ export function DownloadForm({ placeholder = "Paste a video link" }: DownloadFor
           }}
           onDragLeave={() => setDragActive(false)}
           onDrop={handleDrop}
-          className={`flex flex-col gap-2 rounded-2xl p-2 transition-shadow duration-200 sm:flex-row sm:items-center ${
-            focused || dragActive
-              ? "shadow-[0_0_0_4px_rgba(30,99,238,0.16),0_12px_32px_rgba(18,20,26,0.10)]"
-              : "shadow-[0_1px_2px_rgba(18,20,26,0.05),0_10px_28px_rgba(18,20,26,0.08)]"
-          } ${dragActive ? "ring-2 ring-accent ring-dashed" : ""} bg-paper-raised border border-line`}
+          className={`dl-bar flex items-stretch ${focused || dragActive ? "dl-bar-focus" : ""}`}
         >
           <label htmlFor="video-link" className="sr-only">
             Video link
           </label>
-          <div className="relative min-w-0 flex-1">
+          <div className="relative flex min-w-0 flex-1 items-center bg-paper-raised">
             <input
               id="video-link"
               name="video-link"
               type="url"
               inputMode="url"
               autoComplete="off"
-              placeholder={dragActive ? "Drop a supported video URL here" : placeholder}
+              spellCheck={false}
+              placeholder={dragActive ? "Drop the video link here" : placeholder}
               value={value}
-              onChange={(e) => setValue(e.target.value)}
+              onChange={(e) => {
+                setValue(e.target.value);
+                if (pasteHint) setPasteHint(null);
+              }}
+              onPaste={handleInputPaste}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
-              className="w-full rounded-xl border-0 bg-transparent py-3.5 pl-4 pr-20 text-[15px] text-ink outline-none placeholder:text-muted"
+              className="h-14 w-full border-0 bg-transparent pl-3.5 pr-[88px] text-base sm:pr-24 text-ink outline-none placeholder:text-muted sm:h-[60px] sm:text-[17px]"
             />
-            <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
-              {value && (
+            <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+              {value ? (
                 <button
                   type="button"
                   onClick={handleClear}
                   aria-label="Clear input"
                   title="Clear"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink"
+                  className="flex h-9 w-9 items-center justify-center rounded-md text-muted hover:bg-paper hover:text-ink"
                 >
                   <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden>
                     <path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
                   </svg>
                 </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handlePaste}
+                  aria-label="Paste from clipboard"
+                  className="flex h-9 items-center gap-1.5 rounded-md border border-accent/40 bg-accent/5 px-2.5 text-sm font-semibold text-accent hover:bg-accent/10"
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+                    <path d="M8 3a1 1 0 00-1 1v1H5.5A1.5 1.5 0 004 6.5v10A1.5 1.5 0 005.5 18h9a1.5 1.5 0 001.5-1.5v-10A1.5 1.5 0 0014.5 5H13V4a1 1 0 00-1-1H8zm0 2h4v1H8V5zM6 8h8v1.5H6V8zm0 3h8v1.5H6V11zm0 3h5v1.5H6V14z" />
+                  </svg>
+                  <span>Paste</span>
+                </button>
               )}
-              <button
-                type="button"
-                onClick={handlePaste}
-                aria-label="Paste from clipboard"
-                title="Paste from clipboard"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-accent"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-                  <path d="M8 3a1 1 0 00-1 1v1H5.5A1.5 1.5 0 004 6.5v10A1.5 1.5 0 005.5 18h9a1.5 1.5 0 001.5-1.5v-10A1.5 1.5 0 0014.5 5H13V4a1 1 0 00-1-1H8zm0 2h4v1H8V5zM6 8h8v1.5H6V8zm0 3h8v1.5H6V11zm0 3h5v1.5H6V14z" />
-                </svg>
-              </button>
             </div>
           </div>
           <button
             type="submit"
-            aria-label="Analyze link"
-            className="brand-gradient-bg shrink-0 rounded-xl px-7 py-3.5 font-semibold text-white shadow-[0_8px_20px_rgba(30,99,238,0.35)]"
+            disabled={!value.trim()}
+            className="dl-bar-button brand-gradient-bg shrink-0 px-5 text-base font-bold text-white sm:px-10 sm:text-lg"
           >
             Download
           </button>
         </div>
+
+        {clipboardSuggestion && (
+          <div
+            role="status"
+            className="animate-rise-in mt-3 flex items-center gap-3 rounded-md border border-accent/30 bg-accent/5 px-3 py-2.5 text-left"
+          >
+            <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 shrink-0 text-accent" aria-hidden>
+              <path d="M8 3a1 1 0 00-1 1v1H5.5A1.5 1.5 0 004 6.5v10A1.5 1.5 0 005.5 18h9a1.5 1.5 0 001.5-1.5v-10A1.5 1.5 0 0014.5 5H13V4a1 1 0 00-1-1H8zm0 2h4v1H8V5z" />
+            </svg>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-ink">{clipboardSuggestion.platform} link copied</p>
+              <p className="truncate text-xs text-muted">{clipboardSuggestion.url}</p>
+            </div>
+            <button
+              type="button"
+              onClick={acceptSuggestion}
+              className="brand-gradient-bg shrink-0 rounded-md px-3.5 py-2 text-sm font-bold text-white"
+            >
+              Download
+            </button>
+            <button
+              type="button"
+              onClick={dismissSuggestion}
+              aria-label="Dismiss"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-paper hover:text-ink"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden>
+                <path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+        )}
+
+        {pasteHint && (
+          <p role="status" aria-live="polite" className="mt-2 text-left text-sm text-muted">
+            {pasteHint}
+          </p>
+        )}
 
         {duplicateNotice && (
           <p role="status" aria-live="polite" className="mt-2 text-sm text-muted">
@@ -497,7 +629,7 @@ export function DownloadForm({ placeholder = "Paste a video link" }: DownloadFor
           )}
 
           {jobs.map((job) => (
-            <div key={job.id} className="surface-card animate-rise-in rounded-xl p-4" role="group" aria-label={`${guessPlatformLabel(job.originalUrl)} download`}>
+            <div key={job.id} className="animate-rise-in rounded-lg border border-line bg-paper-raised p-4 text-left shadow-sm" role="group" aria-label={`${guessPlatformLabel(job.originalUrl)} download`}>
               <div className="flex items-start gap-3">
                 {job.thumbnail && (
                   // eslint-disable-next-line @next/next/no-img-element -- external, per-request thumbnails from arbitrary upstream hosts aren't something next/image's fixed domain allowlist can cover generically here.
@@ -513,7 +645,7 @@ export function DownloadForm({ placeholder = "Paste a video link" }: DownloadFor
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-muted">{guessPlatformLabel(job.originalUrl)}</p>
                   <p className="truncate text-base font-medium text-ink">
-                    {job.title ?? (job.status === "analyzing" ? LOADING_MESSAGES[loadingMessageIndex] : job.originalUrl)}
+                    {job.title ?? (job.status === "analyzing" ? loadingMessageFor(job) : job.originalUrl)}
                   </p>
                   {job.author && <p className="truncate text-sm text-muted">{job.author}</p>}
                 </div>
@@ -546,8 +678,11 @@ export function DownloadForm({ placeholder = "Paste a video link" }: DownloadFor
                       key={f.token}
                       type="button"
                       onClick={() => handleDownloadClick(job, f)}
-                      className="rounded-lg border border-line px-4 py-2 text-sm font-medium hover:border-accent hover:text-accent"
+                      className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                     >
+                      <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+                        <path d="M10 3a1 1 0 011 1v7.59l2.3-2.3a1 1 0 111.4 1.42l-4 4a1 1 0 01-1.4 0l-4-4a1 1 0 111.4-1.42l2.3 2.3V4a1 1 0 011-1zM4 15a1 1 0 011 1v.5h10V16a1 1 0 112 0v1.5a1 1 0 01-1 1H4a1 1 0 01-1-1V16a1 1 0 011-1z" />
+                      </svg>
                       {f.label}
                       {job.selectedFormatToken === f.token && !canStartDownload(jobs, MAX_CONCURRENT_DOWNLOADS) ? " · Waiting…" : ""}
                     </button>

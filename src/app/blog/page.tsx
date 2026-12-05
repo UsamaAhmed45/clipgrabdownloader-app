@@ -6,7 +6,7 @@ import { breadcrumbJsonLd } from "@/lib/jsonld";
 import { getPublishedPosts } from "@/config/blog";
 
 export const metadata: Metadata = buildMetadata({
-  title: "Blog",
+  title: "Video Downloading Guides, Tips & Tutorials",
   description: "Practical, plain-language guides on downloading videos, understanding video quality and formats, and troubleshooting links that won't process.",
   path: "/blog",
 });

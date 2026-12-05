@@ -2,6 +2,9 @@ export interface ExtractedFormat {
   label: string;
   url: string;
   ext: string;
+  // Extra request headers the CDN needs to serve this file (e.g. the
+  // cookies yt-dlp's extraction session received). Optional.
+  headers?: Record<string, string>;
 }
 
 export interface ExtractedMedia {

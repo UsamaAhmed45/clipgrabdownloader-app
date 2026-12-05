@@ -19,7 +19,7 @@ import { CursorTrail } from "@/components/ui/CursorTrail";
 // See README "Fonts" for the exact swap.
 
 export const viewport: Viewport = {
-  themeColor: "#2653D8",
+  themeColor: "#1E63EE",
   width: "device-width",
   initialScale: 1,
 };

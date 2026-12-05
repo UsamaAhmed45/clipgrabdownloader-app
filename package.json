@@ -13,7 +13,7 @@
     "test:security": "npx tsx scripts/test-security.ts"
   },
   "dependencies": {
-    "btch-downloader": "^6.3.6",
+    "btch-downloader": "^6.4.0",
     "next": "16.3.4",
     "react": "19.2.8",
     "react-dom": "19.2.8"
