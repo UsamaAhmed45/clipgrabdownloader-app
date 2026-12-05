@@ -1,26 +1,44 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+
+type Theme = "light" | "dark";
+
+function readTheme(): Theme {
+  try {
+    const stored = window.localStorage.getItem("theme");
+    if (stored === "dark" || stored === "light") return stored;
+  } catch {
+    // storage blocked — fall through to the OS preference
+  }
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("themechange", onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener("themechange", onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const theme = useSyncExternalStore<Theme>(subscribe, readTheme, () => "light");
 
   useEffect(() => {
-    const stored = window.localStorage.getItem("theme");
-    const preferred = stored === "dark" || stored === "light"
-      ? stored
-      : window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
-    setTheme(preferred);
-    document.documentElement.setAttribute("data-theme", preferred);
-  }, []);
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
 
   function toggle() {
-    const next = theme === "light" ? "dark" : "light";
-    setTheme(next);
+    const next: Theme = theme === "light" ? "dark" : "light";
+    try {
+      window.localStorage.setItem("theme", next);
+    } catch {
+      // ignore — the attribute below still switches the theme for this visit
+    }
     document.documentElement.setAttribute("data-theme", next);
-    window.localStorage.setItem("theme", next);
+    window.dispatchEvent(new Event("themechange"));
   }
 
   const checked = theme === "dark";

@@ -19,7 +19,7 @@ export interface YtDlpResult {
 // Override with the full path to the binary via YTDLP_PATH if it's not on
 // the server's PATH (see README "Free built-in extraction (yt-dlp)").
 const YTDLP_BIN = process.env.YTDLP_PATH || "yt-dlp";
-const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 15_000;
 
 interface RawFormat {
   format_id?: string;
@@ -125,10 +125,18 @@ export function extractWithYtDlp(url: string): Promise<YtDlpResult> {
  * validateLink.ts before ever reaching this point.
  */
 export async function extractWithYtDlpApi(url: string): Promise<YtDlpResult> {
-  const base = process.env.SITE_URL || "";
-  const endpoint = `${base}/api/ytdlp-extract.py?url=${encodeURIComponent(url)}`;
+  const base = (process.env.SITE_URL || "").replace(/\/+$/, "");
+  if (!base) throw new Error("SITE_URL not set");
+  // Vercel serves api/ytdlp-extract.py at /api/ytdlp-extract (no ".py").
+  const endpoint = `${base}/api/ytdlp-extract?url=${encodeURIComponent(url)}`;
 
-  const res = await fetch(endpoint, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  // Kept short so that if this fails, the adapter still has time left to
+  // fall back to btch-downloader inside the 25s extraction budget.
+  const res = await fetch(endpoint, { signal: AbortSignal.timeout(12_000) });
+  const contentType = res.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/json")) {
+    throw new Error(`yt-dlp API not available (HTTP ${res.status})`);
+  }
   const data = await res.json();
 
   if (!res.ok) {
@@ -155,7 +163,8 @@ export async function extractWithYtDlpApi(url: string): Promise<YtDlpResult> {
  * exact same underlying tool, not because one replaced the other.
  */
 export async function tryYtDlp(url: string): Promise<YtDlpResult | null> {
-  try {
+  // On Vercel there is no local yt-dlp binary — skip straight to the API.
+  if (!process.env.VERCEL) try {
     const result = await extractWithYtDlp(url);
     if (result.formats.length > 0) return result;
   } catch {

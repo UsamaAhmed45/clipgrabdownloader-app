@@ -3,8 +3,8 @@ import { siteConfig } from "@/config/site";
 
 export function Footer() {
   return (
-    <footer className="mt-24 border-t border-line">
-      <div className="mx-auto max-w-5xl px-5 py-10 text-base text-muted">
+    <footer className="mt-16 border-t border-line">
+      <div className="mx-auto max-w-[1040px] px-5 py-10 text-[15px] text-muted">
         <p className="max-w-2xl">
           {siteConfig.name} is an independent tool and is not affiliated with, endorsed by, or
           sponsored by Instagram, Facebook, TikTok, YouTube, X, or Pinterest. Platform names are

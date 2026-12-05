@@ -6,6 +6,9 @@ import { isRateLimited } from "@/lib/rateLimit";
 import { buildSafeFilename } from "@/lib/filename";
 
 export const dynamic = "force-dynamic";
+// Extraction can take 20-40s on a slow upstream; give the function room
+// so Vercel doesn't kill it mid-request (which surfaced as a vague error).
+export const maxDuration = 60;
 
 /**
  * This endpoint is intentionally NOT crawlable — see robots.ts, which

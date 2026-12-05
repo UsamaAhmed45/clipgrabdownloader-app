@@ -149,6 +149,21 @@ pure, unit-tested logic):
    Turbopack (Next.js 16's default bundler) bug, not a code issue.
    `npm run dev` now uses `--webpack` by default as a workaround.
 
+8. **Downloads failing on Vercel with "This download link expired"** —
+   download tokens lived in an in-memory Map, but `/api/download` and
+   `/api/download/file` run on separate serverless instances, so the file
+   route usually couldn't find the token. Tokens are now stateless and
+   AES-256-GCM encrypted (`src/lib/downloadTokens.ts`). Set
+   `DOWNLOAD_TOKEN_SECRET` on Vercel.
+9. **Longer videos arriving broken** — the file route's
+   `AbortSignal.timeout(20_000)` covered the whole body stream, cutting
+   transfers at 20s. Now only the connection is time-limited; route has
+   `maxDuration = 300`.
+10. **Resolve requests killed mid-way** — 3 attempts x 25s could exceed the
+   function limit; now 2 attempts, `maxDuration = 60`.
+11. yt-dlp Python function was called at `/api/ytdlp-extract.py`; Vercel
+   serves it at `/api/ytdlp-extract`.
+
 ## What's honestly still open
 
 - **Duration and file size** are not shown anywhere — no adapter's

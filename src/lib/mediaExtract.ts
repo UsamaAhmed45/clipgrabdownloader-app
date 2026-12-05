@@ -50,6 +50,8 @@ export const PLATFORM_SUPPORT: Record<string, PlatformSupportLevel> = Object.fro
 // perfectly healthy request over a slower or higher-latency network path
 // to this project's third-party extraction backend.
 const EXTRACTION_TIMEOUT_MS = 25_000;
+// 2 attempts x 25s + 1.5s backoff stays under the route's 60s maxDuration.
+// (3 attempts could run ~80s and get killed by Vercel before replying.)
 
 // Retried up to this many extra times (so 3 attempts total) with
 // increasing pauses in between — including retrying an outright timeout
@@ -59,8 +61,8 @@ const EXTRACTION_TIMEOUT_MS = 25_000;
 // but meaningfully raises the odds a real, working link actually
 // succeeds instead of failing on what was just one bad moment for a
 // shared third-party service.
-const MAX_EXTRACTION_ATTEMPTS = 3;
-const RETRY_BACKOFF_MS = [1000, 2500];
+const MAX_EXTRACTION_ATTEMPTS = 2;
+const RETRY_BACKOFF_MS = [1500];
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
