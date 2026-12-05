@@ -49,8 +49,13 @@ export const PLATFORM_SUPPORT: Record<string, PlatformSupportLevel> = Object.fro
 // just slow from that connection) showed 9s was too tight for a
 // perfectly healthy request over a slower or higher-latency network path
 // to this project's third-party extraction backend.
+<<<<<<< HEAD
 const EXTRACTION_TIMEOUT_MS = 50_000;
 // Stays under the resolve route's 60s maxDuration.
+=======
+const EXTRACTION_TIMEOUT_MS = 25_000;
+// 2 attempts x 25s + 1.5s backoff stays under the route's 60s maxDuration.
+>>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
 // (3 attempts could run ~80s and get killed by Vercel before replying.)
 
 // Retried up to this many extra times (so 3 attempts total) with
@@ -61,9 +66,13 @@ const EXTRACTION_TIMEOUT_MS = 50_000;
 // but meaningfully raises the odds a real, working link actually
 // succeeds instead of failing on what was just one bad moment for a
 // shared third-party service.
+<<<<<<< HEAD
 // Each adapter now tries 2-3 independent sources itself, so one outer
 // attempt (up to 50s) fits the 60s function limit.
 const MAX_EXTRACTION_ATTEMPTS = 1;
+=======
+const MAX_EXTRACTION_ATTEMPTS = 2;
+>>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
 const RETRY_BACKOFF_MS = [1500];
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

@@ -7,7 +7,6 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/jsonld";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
-import { CursorTrail } from "@/components/ui/CursorTrail";
 
 // NOTE: This build environment has no network access to
 // fonts.googleapis.com, so this scaffold ships with a CSS-only fallback
@@ -83,7 +82,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Footer />
         <ServiceWorkerRegister />
         <InstallPrompt />
-        <CursorTrail />
       </body>
     </html>
   );

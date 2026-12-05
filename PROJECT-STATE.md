@@ -164,6 +164,7 @@ pure, unit-tested logic):
 11. yt-dlp Python function was called at `/api/ytdlp-extract.py`; Vercel
    serves it at `/api/ytdlp-extract`.
 
+<<<<<<< HEAD
 12. **Live platform test from Vercel's network (Dec 5 2026)** and fixes:
    - TikTok: btch returned nothing → now tikwm.com API first (HD no-watermark + MP3), verified.
    - Pinterest: backend wraps data one level deeper (`result.result`) → every pin failed; unwrapped, verified.
@@ -175,6 +176,8 @@ pure, unit-tested logic):
    - **YouTube and Reddit block Vercel IPs** ("Sign in to confirm you're not a bot" / HTTP 403).
      Clear messages shown. Fixing needs a residential proxy or a paid extraction API.
 
+=======
+>>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
 ## What's honestly still open
 
 - **Duration and file size** are not shown anywhere — no adapter's

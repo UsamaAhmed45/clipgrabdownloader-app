@@ -33,6 +33,7 @@ interface TokenEntry {
  * stable project values, which works but is less secret.
  */
 const TTL_MS = 30 * 60 * 1000;
+<<<<<<< HEAD
 
 function getKey(): Buffer {
   const secret =
@@ -59,6 +60,18 @@ export function createDownloadToken(
     referer,
     ...(safeHeaders && Object.keys(safeHeaders).length ? { headers: safeHeaders } : {}),
   };
+=======
+
+function getKey(): Buffer {
+  const secret =
+    process.env.DOWNLOAD_TOKEN_SECRET ||
+    `clipgrab-fallback:${process.env.VERCEL_PROJECT_ID ?? ""}:${process.env.SITE_URL ?? ""}`;
+  return createHash("sha256").update(secret).digest();
+}
+
+export function createDownloadToken(url: string, filename: string, referer?: string): string {
+  const payload: TokenEntry = { url, filename, expiresAt: Date.now() + TTL_MS, referer };
+>>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", getKey(), iv);
   const encrypted = Buffer.concat([cipher.update(JSON.stringify(payload), "utf8"), cipher.final()]);
