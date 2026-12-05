@@ -106,13 +106,10 @@ export function DownloadForm({ placeholder = "Paste your video link here" }: Dow
   const [focused, setFocused] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [now, setNow] = useState(0);
-<<<<<<< HEAD
   // A supported link found on the clipboard, offered as a one-tap download.
   const [clipboardSuggestion, setClipboardSuggestion] = useState<{ url: string; platform: string } | null>(null);
   const [pasteHint, setPasteHint] = useState<string | null>(null);
   const handledClipboardRef = useRef<Set<string>>(new Set());
-=======
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
   const canShareFiles = useSyncExternalStore(noopSubscribe, detectCanShareFiles, () => false);
   const history = useSyncExternalStore(subscribeHistory, getHistorySnapshot, () => EMPTY_HISTORY);
   const lastBlobRef = useRef<{ blob: Blob; filename: string } | null>(null);
@@ -533,11 +530,7 @@ export function DownloadForm({ placeholder = "Paste your video link here" }: Dow
               onPaste={handleInputPaste}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
-<<<<<<< HEAD
               className="h-14 w-full border-0 bg-transparent pl-3.5 pr-[88px] text-base sm:pr-24 text-ink outline-none placeholder:text-muted sm:h-[60px] sm:text-[17px]"
-=======
-              className="h-14 w-full border-0 bg-transparent pl-3.5 pr-12 text-base sm:pr-24 text-ink outline-none placeholder:text-muted sm:h-[60px] sm:text-[17px]"
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
             />
             <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
               {value ? (
@@ -557,20 +550,12 @@ export function DownloadForm({ placeholder = "Paste your video link here" }: Dow
                   type="button"
                   onClick={handlePaste}
                   aria-label="Paste from clipboard"
-<<<<<<< HEAD
                   className="flex h-9 items-center gap-1.5 rounded-md border border-accent/40 bg-accent/5 px-2.5 text-sm font-semibold text-accent hover:bg-accent/10"
-=======
-                  className="flex h-9 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted hover:text-accent sm:border sm:border-line sm:px-2.5 sm:hover:border-accent"
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
                 >
                   <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
                     <path d="M8 3a1 1 0 00-1 1v1H5.5A1.5 1.5 0 004 6.5v10A1.5 1.5 0 005.5 18h9a1.5 1.5 0 001.5-1.5v-10A1.5 1.5 0 0014.5 5H13V4a1 1 0 00-1-1H8zm0 2h4v1H8V5zM6 8h8v1.5H6V8zm0 3h8v1.5H6V11zm0 3h5v1.5H6V14z" />
                   </svg>
-<<<<<<< HEAD
                   <span>Paste</span>
-=======
-                  <span className="hidden sm:inline">Paste</span>
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
                 </button>
               )}
             </div>
@@ -578,11 +563,7 @@ export function DownloadForm({ placeholder = "Paste your video link here" }: Dow
           <button
             type="submit"
             disabled={!value.trim()}
-<<<<<<< HEAD
             className="dl-bar-button brand-gradient-bg shrink-0 px-5 text-base font-bold text-white sm:px-10 sm:text-lg"
-=======
-            className="dl-bar-button shrink-0 px-5 text-base font-bold text-white sm:px-10 sm:text-lg"
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
           >
             Download
           </button>

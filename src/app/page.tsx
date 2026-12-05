@@ -30,7 +30,6 @@ const PLATFORM_DOMAIN: Record<string, string> = {
   "reddit-video-downloader": "reddit.com",
 };
 
-<<<<<<< HEAD
 const FEATURES = [
   { title: "No watermark", body: "TikTok videos are saved without the TikTok logo overlay wherever the platform provides a clean file." },
   { title: "HD & original quality", body: "We hand you the exact file the platform serves — up to 1080p for Reels, Facebook and X videos." },
@@ -51,8 +50,6 @@ const HOME_FAQ = [
   { q: "Is it legal to download videos?", a: "Saving public videos for personal, offline viewing is generally tolerated, but re-uploading or using someone else's content commercially without permission can infringe copyright. Download your own content or content you have the right to keep." },
 ];
 
-=======
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
 const STEPS = [
   { title: "Copy the link", body: "Open the video in its app or website and tap Share → Copy link." },
   { title: "Paste it above", body: "Paste the link into the box and press Download. No sign-up, no app install." },
@@ -79,7 +76,6 @@ export default function HomePage() {
         data={itemListJsonLd(platforms.map((p) => ({ name: `${p.name} downloader`, path: `/${p.slug}` })))}
       />
 
-<<<<<<< HEAD
       <JsonLd data={faqJsonLd(HOME_FAQ)} />
       <JsonLd
         data={howToJsonLd({
@@ -96,15 +92,6 @@ export default function HomePage() {
         </h1>
 
         <div className="animate-rise-in animate-rise-in-1 mx-auto mt-8 max-w-[650px] sm:mt-12">
-=======
-      {/* ── Hero: title, download bar, platform chips ── */}
-      <section className="mx-auto max-w-[1040px] px-5 pb-6 pt-12 text-center sm:pt-16">
-        <h1 className="text-[28px] font-bold leading-tight text-ink sm:text-[34px]">
-          Free Online Video Downloader
-        </h1>
-
-        <div className="mx-auto mt-8 max-w-[650px] sm:mt-12">
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
           <Suspense fallback={<div className="dl-bar h-[68px] w-full bg-paper-raised" />}>
             <DownloadForm />
           </Suspense>
@@ -115,11 +102,7 @@ export default function HomePage() {
           </p>
         </div>
 
-<<<<<<< HEAD
         <p className="animate-rise-in animate-rise-in-2 mt-8 flex items-center justify-center gap-2 text-[15px]">
-=======
-        <p className="mt-8 flex items-center justify-center gap-2 text-[15px]">
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white" aria-hidden>
             <svg viewBox="0 0 20 20" fill="currentColor" className="ml-0.5 h-3 w-3">
               <path d="M6 4.5v11l9-5.5-9-5.5z" />
@@ -129,26 +112,15 @@ export default function HomePage() {
           <span className="text-muted">See the 3-step guide</span>
         </p>
 
-<<<<<<< HEAD
         <div className="animate-rise-in animate-rise-in-3 mx-auto mt-10 grid max-w-[920px] grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-=======
-        <div className="mx-auto mt-10 grid max-w-[920px] grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
           {featured.map((p) => (
             <Link
               key={p.slug}
               href={`/${p.slug}`}
-<<<<<<< HEAD
               className="platform-chip group flex min-w-0 items-center gap-2.5 rounded-md px-3 py-3 text-left sm:gap-3 sm:px-4"
               style={{ "--chip": p.color } as CSSProperties}
             >
               <PlatformIconBadge slug={p.slug} color={p.color} size="sm" className="transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6" />
-=======
-              className="platform-chip flex min-w-0 items-center gap-2.5 rounded-md px-3 py-3 text-left sm:gap-3 sm:px-4"
-              style={{ "--chip": p.color } as CSSProperties}
-            >
-              <PlatformIconBadge slug={p.slug} color={p.color} size="sm" />
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
               <span className="truncate text-[15px] text-ink sm:text-[16px]">
                 <span className="sm:hidden">{p.name}</span>
                 <span className="hidden sm:inline">{PLATFORM_DOMAIN[p.slug] ?? p.name}</span>
@@ -165,11 +137,7 @@ export default function HomePage() {
           {platforms.map((p) => (
             <li key={p.slug}>
               <Link href={`/${p.slug}`} className="group flex items-center gap-3 text-[16px] text-ink sm:text-[17px]">
-<<<<<<< HEAD
                 <PlatformIconBadge slug={p.slug} color={p.color} size="sm" className="transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6" />
-=======
-                <PlatformIconBadge slug={p.slug} color={p.color} size="sm" />
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
                 <span className="truncate group-hover:text-accent group-hover:underline">
                   {PLATFORM_DOMAIN[p.slug] ?? p.name}
                 </span>
@@ -202,11 +170,7 @@ export default function HomePage() {
           <ol className="mt-10 grid gap-8 text-center sm:grid-cols-3">
             {STEPS.map((step, i) => (
               <li key={step.title} className="flex flex-col items-center">
-<<<<<<< HEAD
                 <span className="brand-gradient-bg flex h-11 w-11 items-center justify-center rounded-full text-lg font-bold text-white">
-=======
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-lg font-bold text-white">
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
                   {i + 1}
                 </span>
                 <h3 className="mt-4 text-lg font-semibold">{step.title}</h3>
@@ -217,7 +181,6 @@ export default function HomePage() {
         </div>
       </section>
 
-<<<<<<< HEAD
       {/* ── Features ── */}
       <section className="mx-auto max-w-[1040px] px-5 py-14">
         <h2 className="text-center text-[22px] font-bold">Why people use ClipGrab to download videos</h2>
@@ -240,8 +203,6 @@ export default function HomePage() {
         </div>
       </section>
 
-=======
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
       {/* ── What works / what doesn't ── */}
       <section className="mx-auto max-w-[1040px] px-5 py-14">
         <div className="grid gap-10 sm:grid-cols-2">
@@ -292,7 +253,6 @@ export default function HomePage() {
         </section>
       )}
 
-<<<<<<< HEAD
       {/* ── FAQ ── */}
       <section id="faq" className="mx-auto max-w-[820px] px-5 py-14">
         <h2 className="text-center text-[22px] font-bold">Frequently asked questions</h2>
@@ -313,8 +273,6 @@ export default function HomePage() {
         </p>
       </section>
 
-=======
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
       <section className="mx-auto max-w-[1040px] px-5 pb-6">
         <h2 className="text-xl font-bold">Privacy &amp; responsible downloading</h2>
         <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-muted">

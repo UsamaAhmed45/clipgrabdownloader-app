@@ -185,13 +185,9 @@ async function handleFileDownload(request: NextRequest): Promise<Response> {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
         Accept: "*/*",
-<<<<<<< HEAD
         ...(entry.referer ? { Referer: entry.referer } : {}),
         // Headers the extractor says this CDN needs (e.g. TikTok cookies).
         ...(entry.headers ?? {}),
-=======
-        ...(entry.referer ? { Referer: entry.referer, Origin: new URL(entry.referer).origin } : {}),
->>>>>>> 9239d4af5d85b3d50262d8da4a694b1e0eb49d2b
       },
       signal: connectController.signal,
     });
